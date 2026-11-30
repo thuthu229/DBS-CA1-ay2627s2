@@ -75,3 +75,40 @@ BEGIN
 END;
 $$
 LANGUAGE plpgsql;
+
+-- 2. Update Review
+CREATE OR REPLACE PROCEDURE update_review(
+    IN p_review_id INTEGER,
+    IN p_member_id INTEGER,
+    IN p_rating INTEGER,
+    IN p_review_text TEXT
+)
+AS $$
+BEGIN
+    -- Validate rating
+    IF p_rating IS NULL OR p_rating NOT BETWEEN 1 AND 5 THEN
+        RAISE EXCEPTION 'Rating must be between 1 and 5';
+    END IF;
+
+    -- Validate review text
+    IF p_review_text IS NULL OR TRIM(p_review_text) = '' THEN
+        RAISE EXCEPTION 'Review text cannot be empty';
+    END IF;
+
+    -- Update review belonging to the member
+    UPDATE review
+    SET rating = p_rating,
+        review_text = p_review_text,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = p_review_id
+        AND member_id = p_member_id;
+
+    -- Check whether the update was successful
+    IF FOUND THEN
+        RAISE NOTICE 'Review updated successfully';
+    ELSE
+        RAISE EXCEPTION 'Review not found or permission denied';
+    END IF;
+END;
+$$
+LANGUAGE plpgsql;
