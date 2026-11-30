@@ -134,3 +134,40 @@ BEGIN
 END;
 $$
 LANGUAGE plpgsql;
+
+-- 4. Get Reviews
+CREATE OR REPLACE FUNCTION get_reviews(
+    p_product_id INTEGER
+)
+RETURNS TABLE (
+    review_id INTEGER,
+    member_id INTEGER,
+    product_id INTEGER,
+    rating INTEGER,
+    review_text TEXT
+)
+AS $$
+BEGIN
+    -- Check whether the product exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM product p
+        WHERE p.id = p_product_id
+    ) THEN
+        RAISE EXCEPTION 'Product does not exist';
+    END IF;
+
+    -- Retrieve reviews for the specified product
+    RETURN QUERY
+    SELECT
+        r.id,
+        r.member_id,
+        r.product_id,
+        r.rating,
+        r.review_text
+    FROM review r
+    WHERE r.product_id = p_product_id
+    ORDER BY r.created_at DESC;
+END;
+$$
+LANGUAGE plpgsql;
