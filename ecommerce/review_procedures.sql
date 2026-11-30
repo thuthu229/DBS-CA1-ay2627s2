@@ -112,3 +112,25 @@ BEGIN
 END;
 $$
 LANGUAGE plpgsql;
+
+-- 3. Delete Review
+CREATE OR REPLACE PROCEDURE delete_review(
+    IN p_review_id INTEGER,
+    IN p_member_id INTEGER
+)
+AS $$
+BEGIN
+    -- Delete review belonging to the member
+    DELETE FROM review
+    WHERE id = p_review_id
+        AND member_id = p_member_id;
+
+    -- Check whether the deletion was successful
+    IF FOUND THEN
+        RAISE NOTICE 'Review deleted successfully';
+    ELSE
+        RAISE EXCEPTION 'Review not found or permission denied';
+    END IF;
+END;
+$$
+LANGUAGE plpgsql;
