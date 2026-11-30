@@ -1,0 +1,77 @@
+-- =============================================
+-- Review Management Stored Procedures
+-- =============================================
+
+-- 1. Create Review
+CREATE OR REPLACE PROCEDURE pr_create_review(
+    IN p_member_id INTEGER,
+    IN p_product_id INTEGER,
+    IN p_rating INTEGER,
+    IN p_review_text TEXT
+)
+AS $$
+DECLARE
+    v_purchase_count INTEGER;
+BEGIN
+    -- Validate rating
+    IF p_rating IS NULL OR p_rating NOT BETWEEN 1 AND 5 THEN
+        RAISE EXCEPTION 'Rating must be between 1 and 5';
+    END IF;
+
+    -- Validate review text
+    IF p_review_text IS NULL OR TRIM(p_review_text) = '' THEN
+        RAISE EXCEPTION 'Review text cannot be empty';
+    END IF;
+
+    -- Check whether the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM member
+        WHERE id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist';
+    END IF;
+
+    -- Check whether the product exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM product
+        WHERE id = p_product_id
+    ) THEN
+        RAISE EXCEPTION 'Product does not exist';
+    END IF;
+
+    -- Check whether the member purchased the product
+    SELECT COUNT(*)
+    INTO v_purchase_count
+    FROM sale_order so
+    INNER JOIN sale_order_item soi
+        ON so.id = soi.sale_order_id
+    WHERE so.member_id = p_member_id
+        AND soi.product_id = p_product_id
+        AND so.status = 'COMPLETED';
+
+    IF v_purchase_count = 0 THEN
+        RAISE EXCEPTION 'You can only review products from completed orders';
+    END IF;
+
+    -- Insert the review
+    INSERT INTO review (
+        member_id,
+        product_id,
+        rating,
+        review_text
+    )
+    VALUES (
+        p_member_id,
+        p_product_id,
+        p_rating,
+        p_review_text
+    );
+
+    IF FOUND THEN
+        RAISE NOTICE 'Review created successfully';
+    END IF;
+END;
+$$
+LANGUAGE plpgsql;
