@@ -171,3 +171,38 @@ BEGIN
 END;
 $$
 LANGUAGE plpgsql;
+
+CREATE DATABASE ecommerce
+WITH
+    OWNER = postgres ENCODING = 'UTF8' LC_COLLATE = 'English_United States.1252' LC_CTYPE = 'English_United States.1252' LOCALE_PROVIDER = 'libc' TABLESPACE = pg_default CONNECTION
+LIMIT = -1 IS_TEMPLATE = False;
+
+-- 5. Get Average Rating
+CREATE OR REPLACE FUNCTION get_average_rating(
+    p_product_id INTEGER
+)
+RETURNS NUMERIC
+AS $$
+DECLARE
+    v_average_rating NUMERIC;
+BEGIN
+    -- Check whether the product exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM product
+        WHERE id = p_product_id
+    ) THEN
+        RAISE EXCEPTION 'Product does not exist';
+    END IF;
+
+    -- Calculate the average rating
+    SELECT ROUND(AVG(rating), 2)
+    INTO v_average_rating
+    FROM review
+    WHERE product_id = p_product_id;
+
+    -- Return the average rating
+    RETURN v_average_rating;
+END;
+$$
+LANGUAGE plpgsql;
