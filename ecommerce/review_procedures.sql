@@ -172,11 +172,6 @@ END;
 $$
 LANGUAGE plpgsql;
 
-CREATE DATABASE ecommerce
-WITH
-    OWNER = postgres ENCODING = 'UTF8' LC_COLLATE = 'English_United States.1252' LC_CTYPE = 'English_United States.1252' LOCALE_PROVIDER = 'libc' TABLESPACE = pg_default CONNECTION
-LIMIT = -1 IS_TEMPLATE = False;
-
 -- 5. Get Average Rating
 CREATE OR REPLACE FUNCTION get_average_rating(
     p_product_id INTEGER
@@ -206,3 +201,122 @@ BEGIN
 END;
 $$
 LANGUAGE plpgsql;
+
+-- =============================================
+-- Comment Management Stored Procedures
+-- =============================================
+
+-- 6. Create Comment
+CREATE OR REPLACE PROCEDURE pr_create_comment (
+    IN p_review_id INTEGER,
+    IN p_member_id INTEGER,
+    IN p_parent_comment_id INTEGER,
+    IN p_comment_text TEXT
+)
+AS $$
+BEGIN
+    -- Validate comment text
+    IF p_comoment_text IS NULL OR TRIM(p_comment_text) = '' THEN
+        RAISE EXCEPTION 'Comment cannot be empty';
+    END IF;
+
+    -- Check whether the review exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM review
+        WHERE id = p_review_id 
+    ) THEN
+        RAISE EXCEPTION 'Review does not exist';
+    END IF;
+
+    -- Insert the comment
+    INSERT INTO comment (
+        review_id,
+        member_id,
+        parent_comment_id,
+        comment_text
+    )
+    VALUES (
+        p_review_id,
+        p_member_id,
+        p_parent_comment_id,
+        p_comment_text
+    );
+END;
+$$
+LANGUAGE plpgsql;
+
+-- 7. Get Comments
+CREATE OR REPLACE FUNCTION get_comments(
+    p_review_id INTEGER
+)
+RETURNS TABLE (
+    comment_id INTEGER,
+    member_id INTEGER,
+    parent_comment_id INTEGER,
+    comment_text TEXT,
+    created_at TIMESTAMP
+)
+AS $$
+BEGIN 
+    IF NOT EXIST (
+        SELECT 1 
+        FROM review
+        WHERE id = p_review_id
+    ) THEN 
+        RAISE EXCEPTION 'Review does not exist';
+    END IF;
+
+    RETURN QUERY
+    SELECT 
+        c.id,
+        c.member_id,
+        c.parent_comment_id,
+        c.comment_text,
+        c.created_at
+    FROM comment c
+    WHERE c.review_id = p_review_id
+    ORDER BY c.created_at ASC;
+END;
+$$
+LANGUAGE plpgsql;
+
+-- 8. Delete Comment
+CREATE OR REPLACE PROCEDURE delete_comment (
+    IN p_comment_id INTEGER,
+    IN p_member_id INTEGER
+)
+AS $$
+BEGIN 
+    -- Check whether the comment exists and belongs to the member
+    IF NOT EXISTS (
+        SELECT 1
+        FROM comment
+        WHERE id = p_comment_id
+            AND member_id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Comment not found or you are not authorised to delete it';
+    END IF;
+
+    -- Check whether the comment has replies
+    IF EXISTS (
+        SELECT 1
+        FROM comment
+        WHERE parent_comment_id = p_comment_id
+    ) THEN
+        RAISE EXCEPTION 'Cannot delete a comment that has replies';
+    END IF;
+
+    -- Delete the comment
+    DELETE FROM comment
+    WHERE id = p_comment_id
+        AND member_id = p_member_id;
+END;
+$$
+LANGUAGE plpgsql;
+
+-- =============================================
+-- Admin Sales Summary
+-- =============================================
+
+-- 9. Get Sale Order Summary

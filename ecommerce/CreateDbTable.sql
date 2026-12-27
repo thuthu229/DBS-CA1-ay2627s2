@@ -8,9 +8,13 @@
 -- ============================================
 
 DROP TABLE IF EXISTS public.sale_order_item CASCADE;
+
 DROP TABLE IF EXISTS public.sale_order CASCADE;
+
 DROP TABLE IF EXISTS public.member CASCADE;
+
 DROP TABLE IF EXISTS public.member_role CASCADE;
+
 DROP TABLE IF EXISTS public.product CASCADE;
 
 -- ============================================
@@ -30,7 +34,7 @@ CREATE TABLE public.member (
     password CHARACTER VARYING(255) NOT NULL,
     role INTEGER NOT NULL,
     gender CHARACTER(1) NOT NULL,
-    CONSTRAINT fk_member_role_id FOREIGN KEY (role) REFERENCES public.member_role(id)
+    CONSTRAINT fk_member_role_id FOREIGN KEY (role) REFERENCES public.member_role (id)
 );
 
 CREATE TABLE public.product (
@@ -50,7 +54,7 @@ CREATE TABLE public.sale_order (
     member_id INTEGER,
     order_datetime TIMESTAMP WITHOUT TIME ZONE NOT NULL,
     status CHARACTER VARYING(10),
-    CONSTRAINT fk_sale_order_member FOREIGN KEY (member_id) REFERENCES public.member(id)
+    CONSTRAINT fk_sale_order_member FOREIGN KEY (member_id) REFERENCES public.member (id)
 );
 
 CREATE TABLE public.sale_order_item (
@@ -58,6 +62,6 @@ CREATE TABLE public.sale_order_item (
     sale_order_id INTEGER NOT NULL,
     product_id INTEGER NOT NULL,
     quantity NUMERIC NOT NULL,
-    CONSTRAINT fk_sale_order_item_sale_order FOREIGN KEY (sale_order_id) REFERENCES public.sale_order(id),
-    CONSTRAINT fk_sale_order_item_product FOREIGN KEY (product_id) REFERENCES public.product(id)
+    CONSTRAINT fk_sale_order_item_sale_order FOREIGN KEY (sale_order_id) REFERENCES public.sale_order (id),
+    CONSTRAINT fk_sale_order_item_product FOREIGN KEY (product_id) REFERENCES public.product (id)
 );
