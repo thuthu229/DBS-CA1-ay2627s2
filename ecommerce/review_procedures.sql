@@ -137,7 +137,7 @@ LANGUAGE plpgsql;
 
 -- 4. Get Reviews
 CREATE OR REPLACE FUNCTION get_reviews(
-    p_product_id INTEGER
+    p_member_id INTEGER
 )
 RETURNS TABLE (
     review_id INTEGER,
@@ -166,7 +166,7 @@ BEGIN
         r.rating,
         r.review_text
     FROM review r
-    WHERE r.product_id = p_product_id
+    WHERE r.member_id = p_member_id
     ORDER BY r.created_at DESC;
 END;
 $$
@@ -214,19 +214,29 @@ CREATE OR REPLACE PROCEDURE pr_create_comment (
     IN p_comment_text TEXT
 )
 AS $$
+DECLARE
+    v_review_member_id INTEGER;
 BEGIN
     -- Validate comment text
-    IF p_comoment_text IS NULL OR TRIM(p_comment_text) = '' THEN
+    IF p_comment_text IS NULL OR TRIM(p_comment_text) = '' THEN
         RAISE EXCEPTION 'Comment cannot be empty';
     END IF;
 
+    -- Get the review author's member ID
+    SELECT member_id
+    INTO v_review_member_id
+    FROM review
+    WHERE id = p_review_id;
+
     -- Check whether the review exists
-    IF NOT EXISTS (
-        SELECT 1
-        FROM review
-        WHERE id = p_review_id 
-    ) THEN
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Review does not exist';
+    END IF;
+
+    -- Prevent review authors from creating top-level comments
+    IF p_parent_comment_id IS NULL
+       AND v_review_member_id = p_member_id THEN
+        RAISE EXCEPTION 'You cannot comment on your own review';
     END IF;
 
     -- Insert the comment
