@@ -320,3 +320,216 @@ LANGUAGE plpgsql;
 -- =============================================
 
 -- 9. Get Sale Order Summary
+CREATE OR REPLACE FUNCTION get_sale_order_summary (
+    p_group_by TEXT DEFAULT 'product',
+    p_start_date DATE DEFAULT NULL,
+    p_end_date DATE DEFAULT NULL,
+    p_gender CHAR(1) DEFAULT NULL,
+    p_product_type VARCHAR(50) DEFAULT NULL,
+    p_age_group TEXT DEFAULT NULL,
+    p_status VARCHAR(10) DEFAULT NULL,
+    p_sort_by TEXT DEFAULT 'total_sales',
+    p_sort_direction TEXT DEFAULT 'DESC'
+) 
+RETURNS TABLE (
+    group_value TEXT,
+    total_orders BIGINT,
+    total_quantity NUMERIC,
+    total_sales NUMERIC,
+    average_order_value NUMERIC,
+    latest_order_date TIMESTAMP WITHOUT TIME ZONE
+)
+AS $$
+BEGIN
+    -- Validate grouping option
+    IF p_group_by NOT IN (
+        'order',
+        'product',
+        'gender',
+        'product_type',
+        'age_group',
+        'member'
+    ) THEN
+        RAISE EXCEPTION 'Invalid grouping option';
+    END IF;
+
+    -- Validate sorting direction
+    IF UPPER(p_sort_direction) NOT IN ('ASC', 'DESC') THEN
+        RAISE EXCEPTION 'Sorting direction must be ASC or DECS';
+    END IF;
+
+    -- Validate date range
+    IF p_start_date IS NOT NULL
+        AND p_end_date IS NOT NULL
+        AND p_start_date > p_end_date THEN
+            RAISE EXCEPTION 'Start date cannot be later than end date';
+        END IF;
+
+    RETURN QUERY
+
+    WITH base_data AS (
+        SELECT
+            so.id AS order_id,
+            so.order_datetime,
+            so.status,
+
+            m.id AS member_id,
+            m.username,
+            m.gender,
+
+            p.id AS product_id,
+            p.name AS product_name,
+            p.product_type,
+
+            soi.quantity,
+            p.unit_price,
+
+            CASE 
+                WHEN EXTRACT(YEAR FROM AGE(so.order_datetime::DATE, m.dob)) < 20
+                    THEN 'Under 20'
+                WHEN EXTRACT(YEAR FROM AGE(so.order_datetime::DATE, m.dob)) BETWEEN 20 AND 29
+                    THEN '20-29'
+                WHEN EXTRACT(YEAR FROM AGE(so.order_datetime::DATE, m.dob)) BETWEEN 30 AND 39
+                    THEN '30-39'
+                WHEN EXTRACT(YEAR FROM AGE(so.order_datetime::DATE, m.dob)) BETWEEN 40 AND 49
+                    THEN '40-49'
+                ELSE '50+'
+            END AS age_group
+
+            FROM sale_order so
+            JOIN member m
+                ON so.member_id = m.id
+            JOIN sale_order_item soi
+                ON so.id = soi.sale_order_id
+            JOIN product p
+                ON soi.product_id = p.id
+
+            WHERE 
+                (p_start_date IS NULL OR so.order_datetime::DATE >= p_start_date)
+                AND (p_end_date IS NULL OR so.order_datetime::DATE <= p_end_date)
+                AND (p_gender IS NULL OR m.gender = p_gender)
+                AND (p_product_type IS NULL OR p.product_type = p_product_type)
+                AND (p_status IS NULL OR so.status = p_status)
+    ),
+    filtered_data AS (
+        SELECT *
+        FROM base_data
+        WHERE
+            p_age_group IS NULL
+            OR age_group = p_age_group
+    ),
+
+    grouped_data AS (
+        SELECT
+            CASE
+                WHEN p_group_by = 'order'
+                    THEN order_id::TEXT
+
+                WHEN p_group_by = 'product'
+                    THEN product_id::TEXT || ' - ' || product_name
+
+                WHEN p_group_by = 'gender'
+                    THEN gender::TEXT
+
+                WHEN p_group_by = 'product_type'
+                    THEN COALESCE(product_type, 'Unspecified')
+
+                WHEN p_group_by = 'age_group'
+                    THEN age_group
+
+                WHEN p_group_by = 'member'
+                    THEN member_id::TEXT || ' - ' || username
+            END AS group_value,
+
+            COUNT(DISTINCT order_id)::BIGINT AS total_orders,
+
+            SUM(quantity)::NUMERIC AS total_quantity,
+
+            SUM(quantity * unit_price)::NUMERIC AS total_sales,
+
+            (
+                SUM(quantity * unit_price)
+                / NULLIF(COUNT(DISTINCT order_id), 0)
+            )::NUMERIC AS average_order_value,
+
+            MAX(order_datetime)::TIMESTAMP WITHOUT TIME ZONE
+                AS latest_order_date
+
+        FROM filtered_data
+
+        GROUP BY
+            CASE
+                WHEN p_group_by = 'order'
+                    THEN order_id::TEXT
+
+                WHEN p_group_by = 'product'
+                    THEN product_id::TEXT || ' - ' || product_name
+
+                WHEN p_group_by = 'gender'
+                    THEN gender::TEXT
+
+                WHEN p_group_by = 'product_type'
+                    THEN COALESCE(product_type, 'Unspecified')
+
+                WHEN p_group_by = 'age_group'
+                    THEN age_group
+
+                WHEN p_group_by = 'member'
+                    THEN member_id::TEXT || ' - ' || username
+            END
+    )
+
+    SELECT
+        g.group_value,
+        g.total_orders,
+        g.total_quantity,
+        g.total_sales,
+        g.average_order_value,
+        g.latest_order_date
+
+    FROM grouped_data g
+
+    ORDER BY
+        CASE WHEN p_sort_by = 'total_sales'
+                  AND UPPER(p_sort_direction) = 'ASC'
+             THEN g.total_sales END ASC,
+
+        CASE WHEN p_sort_by = 'total_sales'
+                  AND UPPER(p_sort_direction) = 'DESC'
+             THEN g.total_sales END DESC,
+
+        CASE WHEN p_sort_by = 'total_orders'
+                  AND UPPER(p_sort_direction) = 'ASC'
+             THEN g.total_orders END ASC,
+
+        CASE WHEN p_sort_by = 'total_orders'
+                  AND UPPER(p_sort_direction) = 'DESC'
+             THEN g.total_orders END DESC,
+
+        CASE WHEN p_sort_by = 'total_quantity'
+                  AND UPPER(p_sort_direction) = 'ASC'
+             THEN g.total_quantity END ASC,
+
+        CASE WHEN p_sort_by = 'total_quantity'
+                  AND UPPER(p_sort_direction) = 'DESC'
+             THEN g.total_quantity END DESC,
+
+        CASE WHEN p_sort_by = 'latest_order_date'
+                  AND UPPER(p_sort_direction) = 'ASC'
+             THEN g.latest_order_date END ASC,
+
+        CASE WHEN p_sort_by = 'latest_order_date'
+                  AND UPPER(p_sort_direction) = 'DESC'
+             THEN g.latest_order_date END DESC,
+
+        CASE WHEN p_sort_by = 'group_value'
+                  AND UPPER(p_sort_direction) = 'ASC'
+             THEN g.group_value END ASC,
+
+        CASE WHEN p_sort_by = 'group_value'
+                  AND UPPER(p_sort_direction) = 'DESC'
+             THEN g.group_value END DESC;
+
+END;
+$$
+LANGUAGE plpgsql;
