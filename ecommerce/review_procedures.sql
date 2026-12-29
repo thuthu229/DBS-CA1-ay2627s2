@@ -148,13 +148,13 @@ RETURNS TABLE (
 )
 AS $$
 BEGIN
-    -- Check whether the product exists
+    -- Check whether the member exists
     IF NOT EXISTS (
         SELECT 1
-        FROM product p
-        WHERE p.id = p_product_id
+        FROM member
+        WHERE id = p_member_id
     ) THEN
-        RAISE EXCEPTION 'Product does not exist';
+        RAISE EXCEPTION 'Member does not exist';
     END IF;
 
     -- Retrieve reviews for the specified product
@@ -269,7 +269,7 @@ RETURNS TABLE (
 )
 AS $$
 BEGIN 
-    IF NOT EXIST (
+    IF NOT EXISTS (
         SELECT 1 
         FROM review
         WHERE id = p_review_id
@@ -352,7 +352,7 @@ RETURNS TABLE (
 AS $$
 BEGIN
     -- Validate grouping option
-    IF p_group_by NOT IN (
+    IF p_group_by IS NULL OR p_group_by NOT IN (
         'order',
         'product',
         'gender',
@@ -365,7 +365,7 @@ BEGIN
 
     -- Validate sorting direction
     IF UPPER(p_sort_direction) NOT IN ('ASC', 'DESC') THEN
-        RAISE EXCEPTION 'Sorting direction must be ASC or DECS';
+        RAISE EXCEPTION 'Sorting direction must be ASC or DESC';
     END IF;
 
     -- Validate date range
@@ -374,6 +374,16 @@ BEGIN
         AND p_start_date > p_end_date THEN
             RAISE EXCEPTION 'Start date cannot be later than end date';
         END IF;
+
+    IF p_sort_by IS NULL OR p_sort_by NOT IN (
+        'total_sales',
+        'total_orders',
+        'total_quantity',
+        'latest_order_date',
+        'group_value'
+    ) THEN
+        RAISE EXCEPTION 'Invalid sorting option';
+    END IF;
 
     RETURN QUERY
 
