@@ -3,7 +3,7 @@
 -- =============================================
 
 -- 1. Create Review
-CREATE OR REPLACE PROCEDURE pr_create_review(
+CREATE OR REPLACE PROCEDURE create_review(
     IN p_member_id INTEGER,
     IN p_product_id INTEGER,
     IN p_rating INTEGER,
@@ -207,7 +207,7 @@ LANGUAGE plpgsql;
 -- =============================================
 
 -- 6. Create Comment
-CREATE OR REPLACE PROCEDURE pr_create_comment (
+CREATE OR REPLACE PROCEDURE create_comment (
     IN p_review_id INTEGER,
     IN p_member_id INTEGER,
     IN p_parent_comment_id INTEGER,
