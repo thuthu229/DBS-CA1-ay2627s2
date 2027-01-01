@@ -319,3 +319,98 @@ body {
 
 .no-results-icon { font-size: 3rem; margin-bottom: 12px; }
 .no-results h3 { font-size: 1.1rem; margin-bottom: 6px; color: #555; }
+
+
+/* View Reviews button */
+.btn-view-reviews {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px;
+    background-color: white;
+    color: #2563eb;
+    border: 1px solid #2563eb;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-view-reviews:hover {
+    background-color: #eff6ff;
+}
+
+/* Product reviews */
+.reviews-container {
+    margin-top: 20px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 15px;
+    overflow-wrap: anywhere;
+}
+
+.reviews-container h3 {
+    font-size: 16px;
+    margin-bottom: 15px;
+    color: #1e293b;
+}
+
+.product-review-card {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+}
+
+.review-rating {
+    color: #f59e0b;
+    font-size: 18px;
+    margin: 6px 0;
+}
+
+.product-review-text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #334155;
+    white-space: pre-wrap;
+}
+
+/* Comments */
+.comment-section {
+    border-top: 1px solid #e2e8f0;
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+.comment-section h4 {
+    font-size: 13px;
+    color: #475569;
+    margin-bottom: 10px;
+}
+
+.comment-card {
+    border-left: 2px solid #cbd5e1;
+    padding-left: 10px;
+    margin: 10px 0;
+}
+
+.comment-author {
+    font-size: 12px;
+    color: #475569;
+}
+
+.comment-text {
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.5;
+    margin: 5px 0;
+    white-space: pre-wrap;
+}
+
+.comment-replies {
+    margin-left: 5px;
+}
+
+.no-comments {
+    font-size: 13px;
+    color: #94a3b8;
+    font-style: italic;
+}
