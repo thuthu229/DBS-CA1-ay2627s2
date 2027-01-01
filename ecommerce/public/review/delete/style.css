@@ -1,0 +1,41 @@
+@import url("/review/create/style.css");
+
+.warning-box {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border-left: 4px solid #dc2626;
+    padding: 15px;
+    border-radius: 6px;
+    margin-bottom: 25px;
+}
+
+.warning-box p {
+    color: #991b1b;
+    margin: 8px 0 0;
+    line-height: 1.5;
+}
+
+textarea[readonly] {
+    background-color: #f1f5f9;
+    resize: none;
+}
+
+.btn-delete {
+    width: 100%;
+    background-color: #dc2626;
+    color: white;
+    padding: 13px;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.btn-delete:hover {
+    background-color: #b91c1c;
+}
+
+.btn-delete:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
