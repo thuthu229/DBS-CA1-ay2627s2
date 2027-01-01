@@ -88,6 +88,14 @@ function renderProducts(products) {
           <button class="btn-review" onclick="goToReview(${p.id}, '${encodeURIComponent(p.name)}')">
             ✍️ Write a Review
           </button>
+          <button class="btn-view-reviews" onclick="toggleReviews(${p.id}, this)">
+              View Reviews
+          </button>
+
+          <div
+              id="reviews-${p.id}"
+              class="reviews-container hidden">
+          </div>
         </div>
       </div>`;
   }).join("");
@@ -129,3 +137,196 @@ function showError(msg) {
   el.textContent = msg;
   el.className = "message error";
 }
+
+async function toggleReviews(productId, button) {
+    const container = document.getElementById(
+        `reviews-${productId}`
+    );
+
+    // Hide reviews if they are already visible
+    if (!container.classList.contains("hidden")) {
+        container.classList.add("hidden");
+        button.textContent = "View Reviews";
+        return;
+    }
+
+    container.classList.remove("hidden");
+    button.textContent = "Hide Reviews";
+    container.textContent = "Loading reviews...";
+
+    const token = localStorage.getItem("token");
+
+    try {
+        const response = await fetch(
+            `/api/product/retrieve/${productId}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || "Failed to retrieve reviews."
+            );
+        }
+
+        displayProductReviews(data.reviews, container);
+
+    } catch (error) {
+        console.error(error);
+        container.textContent = error.message;
+    }
+}
+
+function displayProductReviews(reviews, container) {
+    container.innerHTML = "";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Customer Reviews";
+    container.appendChild(heading);
+
+    if (reviews.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.textContent = "No reviews yet.";
+        container.appendChild(emptyMessage);
+        return;
+    }
+
+    reviews.forEach(review => {
+        const reviewCard = document.createElement("div");
+        reviewCard.className = "product-review-card";
+
+        // Review author
+        const author = document.createElement("strong");
+        author.textContent = review.memberUsername;
+
+        // Review rating
+        const rating = document.createElement("div");
+        rating.className = "review-rating";
+
+        rating.textContent =
+            "★".repeat(Number(review.rating)) +
+            "☆".repeat(5 - Number(review.rating));
+
+        // Review content
+        const reviewText = document.createElement("p");
+        reviewText.className = "product-review-text";
+        reviewText.textContent = review.reviewText;
+
+        // Comment section
+        const commentSection = document.createElement("div");
+        commentSection.className = "comment-section";
+        commentSection.id = `comments-${review.id}`;
+
+        reviewCard.appendChild(author);
+        reviewCard.appendChild(rating);
+        reviewCard.appendChild(reviewText);
+        reviewCard.appendChild(commentSection);
+
+        container.appendChild(reviewCard);
+
+        // Retrieve comments for this review
+        loadComments(review.id);
+    });
+}
+
+async function loadComments(reviewId) {
+    const container = document.getElementById(
+        `comments-${reviewId}`
+    );
+
+    if (!container) {
+        return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    container.textContent = "Loading comments...";
+
+    try {
+        const response = await fetch(
+            `/api/comments/review/${reviewId}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const comments = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                comments.message || "Failed to load comments."
+            );
+        }
+
+        displayComments(comments, container);
+
+    } catch (error) {
+        console.error(error);
+        container.textContent = error.message;
+    }
+}
+
+function displayComments(comments, container) {
+    container.innerHTML = "";
+
+    const heading = document.createElement("h4");
+    heading.textContent = `Comments (${comments.length})`;
+    container.appendChild(heading);
+
+    if (comments.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "no-comments";
+        emptyMessage.textContent = "No comments yet.";
+
+        container.appendChild(emptyMessage);
+        return;
+    }
+
+    renderCommentTree(comments, null, container);
+}
+
+function renderCommentTree(comments, parentId, container) {
+    const matchingComments = comments.filter(comment => {
+        return comment.parentCommentId === parentId;
+    });
+
+    matchingComments.forEach(comment => {
+        const commentCard = document.createElement("div");
+        commentCard.className = "comment-card";
+
+        // Comment author
+        const author = document.createElement("strong");
+        author.className = "comment-author";
+        author.textContent = `Member #${comment.memberId}`;
+
+        // Comment content
+        const commentText = document.createElement("p");
+        commentText.className = "comment-text";
+        commentText.textContent = comment.commentText;
+
+        commentCard.appendChild(author);
+        commentCard.appendChild(commentText);
+
+        // Container for nested replies
+        const replies = document.createElement("div");
+        replies.className = "comment-replies";
+
+        commentCard.appendChild(replies);
+        container.appendChild(commentCard);
+
+        // Recursively display replies
+        renderCommentTree(
+            comments,
+            comment.commentId,
+            replies
+        );
+    });
+}
+
